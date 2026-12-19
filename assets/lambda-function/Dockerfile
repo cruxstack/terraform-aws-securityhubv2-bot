@@ -1,6 +1,6 @@
 # --------------------------------------------------------------------- base ---
 
-FROM golang:1.24-alpine AS base
+FROM golang:1.25-alpine AS base
 
 ARG BOT_VERSION=latest
 ARG BOT_REPO=https://github.com/cruxstack/aws-securityhubv2-bot.git

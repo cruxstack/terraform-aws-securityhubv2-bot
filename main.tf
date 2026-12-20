@@ -14,7 +14,7 @@ locals {
 
   lambda_environment = {
     APP_DEBUG_ENABLED              = tostring(var.debug_enabled)
-    APP_AUTO_CLOSE_RULES           = length(var.rules) > 0 ? jsonencode(var.rules) : null
+    APP_AUTO_CLOSE_RULES           = !var.rules_s3_bucket.enabled && length(var.rules) > 0 ? jsonencode(var.rules) : null
     APP_AUTO_CLOSE_RULES_S3_BUCKET = local.rules_s3_bucket_name
     APP_AUTO_CLOSE_RULES_S3_PREFIX = var.rules_s3_bucket.enabled ? var.rules_s3_bucket.prefix : ""
     APP_SLACK_TOKEN                = local.slack_enabled ? one(aws_ssm_parameter.slack_token[*].arn) : ""
@@ -51,17 +51,21 @@ module "rules_s3_bucket" {
 }
 
 resource "aws_s3_object" "rules" {
-  for_each = local.enabled && var.rules_s3_bucket.enabled && length(var.rules) > 0 ? {
-    for idx, rule in var.rules : rule.name => rule
+  for_each = local.enabled && var.rules_s3_bucket.enabled ? {
+    for idx, rule in var.rules : rule.name => { index = idx, rule = rule }
   } : {}
 
   bucket       = local.rules_s3_bucket_name
-  key          = "${var.rules_s3_bucket.prefix}${each.key}.json"
-  content      = jsonencode([each.value])
+  key          = format("%s%04d-%s.json", var.rules_s3_bucket.prefix, each.value.index, each.key)
+  content      = jsonencode([each.value.rule])
   content_type = "application/json"
-  etag         = md5(jsonencode([each.value]))
+  etag         = md5(jsonencode([each.value.rule]))
 
   depends_on = [module.rules_s3_bucket]
+
+  lifecycle {
+    create_before_destroy = true
+  }
 }
 
 # ===================================================================== ssm ===

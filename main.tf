@@ -1,7 +1,8 @@
 # =================================================================== locals ===
 
 locals {
-  enabled = module.this.enabled
+  enabled       = module.this.enabled
+  slack_enabled = nonsensitive(var.slack_config.enabled && var.slack_config.token != "")
 
   aws_account_id  = data.aws_caller_identity.current.account_id
   aws_region_name = data.aws_region.current.region
@@ -16,7 +17,7 @@ locals {
     APP_AUTO_CLOSE_RULES           = length(var.rules) > 0 ? jsonencode(var.rules) : null
     APP_AUTO_CLOSE_RULES_S3_BUCKET = local.rules_s3_bucket_name
     APP_AUTO_CLOSE_RULES_S3_PREFIX = var.rules_s3_bucket.enabled ? var.rules_s3_bucket.prefix : ""
-    APP_SLACK_TOKEN                = var.slack_config.enabled ? var.slack_config.token : ""
+    APP_SLACK_TOKEN                = local.slack_enabled ? one(aws_ssm_parameter.slack_token[*].arn) : ""
     APP_SLACK_CHANNEL              = var.slack_config.enabled ? var.slack_config.channel : ""
     APP_AWS_CONSOLE_URL            = var.aws_console_config.base_url
     APP_AWS_ACCESS_PORTAL_URL      = var.aws_console_config.access_portal_url
@@ -63,6 +64,19 @@ resource "aws_s3_object" "rules" {
   depends_on = [module.rules_s3_bucket]
 }
 
+# ===================================================================== ssm ===
+
+resource "aws_ssm_parameter" "slack_token" {
+  count = local.enabled && local.slack_enabled ? 1 : 0
+
+  name        = "/component/aws-securityhubv2-bot/${module.this.id}/tokens/slack"
+  description = "Slack bot token for ${module.this.id}"
+  type        = "SecureString"
+  value       = var.slack_config.token
+
+  tags = module.this.tags
+}
+
 # ================================================================== lambda ===
 
 # transitional: forget pre-buildkit module.bot_artifact from state on upgrade
@@ -93,6 +107,7 @@ resource "buildkit_artifact" "bot" {
   build_args = {
     BOT_VERSION = var.bot_version
     BOT_REPO    = var.bot_repo
+    GOARCH      = var.lambda_config.architecture == "arm64" ? "arm64" : "amd64"
   }
 
   triggers = {
@@ -224,6 +239,17 @@ data "aws_iam_policy_document" "this" {
         "arn:${local.aws_partition}:s3:::${local.rules_s3_bucket_name}",
         "arn:${local.aws_partition}:s3:::${local.rules_s3_bucket_name}/*"
       ]
+    }
+  }
+
+  dynamic "statement" {
+    for_each = local.slack_enabled ? [1] : []
+
+    content {
+      sid       = "SlackTokenAccess"
+      effect    = "Allow"
+      actions   = ["ssm:GetParameter"]
+      resources = [aws_ssm_parameter.slack_token[0].arn]
     }
   }
 }

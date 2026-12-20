@@ -120,9 +120,8 @@ A rule matches when every filter it sets matches:
 
 ### S3 rule storage
 
-Rules in `rules` reach the Lambda function as an environment variable. While S3
-storage is off, the module caps their JSON at 3,276 bytes. To turn S3 storage
-on:
+Rules in `rules` reach the Lambda function as an environment variable, which
+caps their JSON at 3,276 bytes. To lift the cap, turn S3 storage on:
 
 ```hcl
 rules_s3_bucket = {
@@ -133,10 +132,12 @@ rules_s3_bucket = {
 }
 ```
 
-The module then also writes each rule in `rules` to
-`<prefix><rule name>.json`. The bot reads every `.json` file under the prefix,
-each holding one rule or a list of rules, so large rule sets can live in the
-bucket instead. A created bucket is versioned, encrypted and private.
+The module then writes each rule in `rules` to the bucket instead, as
+`<prefix><position>-<rule name>.json` (for example `rules/0000-dev.json`). The
+bot reads every `.json` file under the prefix in key order, each holding one
+rule or a list of rules. Files you add yourself sort after the module's when
+their names start with a letter. A created bucket is versioned, encrypted and
+private.
 
 ## Slack
 

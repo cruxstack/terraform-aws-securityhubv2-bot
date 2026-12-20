@@ -36,17 +36,11 @@ module "securityhub_bot" {
       comment   = "Auto-suppressed: low severity in dev"
     }
   }]
-
-  rules_s3_bucket = {
-    create = false
-  }
 }
 ```
 
-`rules_s3_bucket` must be set, even to keep rules inline.
-
 The machine running Terraform needs a BuildKit endpoint, which builds the bot
-for x86_64 Lambda. The
+for the function's `lambda_config.architecture` (`x86_64` or `arm64`). The
 [cruxstack/buildkit](https://registry.terraform.io/providers/cruxstack/buildkit/latest)
 provider finds the one in Docker Desktop, OrbStack or Colima, or uses
 `BUILDKIT_HOST`.
@@ -61,7 +55,7 @@ This module also accepts the [`cloudposse/label/null`](https://registry.terrafor
 | Name | Description | Type | Default | Required |
 | --- | --- | --- | --- | --- |
 | `rules` | List of automation rules for Security Hub findings. Each rule defines filters, actions, and notification settings. | `list(object)` | `[]` | no |
-| `rules_s3_bucket` | S3 bucket configuration for storing automation rules. Set create=true to create a new bucket, or provide an existing bucket name. | `object` | `{}` | no |
+| `rules_s3_bucket` | S3 bucket configuration for storing automation rules. When enabled, set create=true to create a new bucket, or create=false to use the existing bucket in name. | `object` | `{}` | no |
 | `slack_config` | Slack integration configuration for sending notifications. | `object` | `{}` | no |
 | `aws_console_config` | AWS Console URL configuration for generating finding links. | `object` | `{}` | no |
 | `eventbridge_rule_config` | Configuration for the EventBridge rule that triggers the Lambda function. | `object` | `{...}` | no |
@@ -157,8 +151,10 @@ slack_config = {
 }
 ```
 
-The token is set as a Lambda environment variable, so it is also kept in
-Terraform state.
+The module stores the token in an SSM `SecureString` parameter and passes the
+function its ARN, which needs bot v0.1.9 or later if you pin `bot_version`. The
+token is still kept in Terraform state, and a running function picks up a new
+token on its next cold start.
 
 Each message links to the finding in the Security Hub console. Set
 `aws_console_config` to change the links:

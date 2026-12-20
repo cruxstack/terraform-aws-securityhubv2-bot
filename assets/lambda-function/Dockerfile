@@ -1,9 +1,10 @@
 # --------------------------------------------------------------------- base ---
 
-FROM golang:1.25-alpine AS base
+FROM golang:1.27-alpine AS base
 
 ARG BOT_VERSION=latest
 ARG BOT_REPO=https://github.com/cruxstack/aws-securityhubv2-bot.git
+ARG GOARCH=amd64
 
 WORKDIR /build
 
@@ -15,7 +16,7 @@ RUN if [ "${BOT_VERSION}" = "latest" ]; then \
       git clone --depth 1 --branch ${BOT_VERSION} ${BOT_REPO} .; \
     fi
 
-RUN GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build \
+RUN GOOS=linux GOARCH=${GOARCH} CGO_ENABLED=0 go build \
     -ldflags="-s -w" \
     -o bootstrap \
     ./cmd/lambda

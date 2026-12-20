@@ -41,6 +41,11 @@ variable "lambda_config" {
     condition     = var.lambda_config.timeout >= 1 && var.lambda_config.timeout <= 900
     error_message = "Lambda timeout must be between 1 and 900 seconds."
   }
+
+  validation {
+    condition     = contains(["x86_64", "arm64"], var.lambda_config.architecture)
+    error_message = "Lambda architecture must be x86_64 or arm64."
+  }
 }
 
 variable "lambda_log_retention_days" {
@@ -95,7 +100,7 @@ variable "rules" {
 }
 
 variable "rules_s3_bucket" {
-  description = "S3 bucket configuration for storing automation rules. Set create=true to create a new bucket, or provide an existing bucket name."
+  description = "S3 bucket configuration for storing automation rules. When enabled, set create=true to create a new bucket, or create=false to use the existing bucket in name."
   type = object({
     enabled = optional(bool, false)
     create  = optional(bool, true)
@@ -103,11 +108,6 @@ variable "rules_s3_bucket" {
     prefix  = optional(string, "rules/")
   })
   default = {}
-
-  validation {
-    condition     = !var.rules_s3_bucket.create || var.rules_s3_bucket.enabled
-    error_message = "When rules_s3_bucket.create is true, enabled must also be true."
-  }
 }
 
 # ------------------------------------------------------------------- slack ---

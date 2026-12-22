@@ -83,15 +83,6 @@ resource "aws_ssm_parameter" "slack_token" {
 
 # ================================================================== lambda ===
 
-# transitional: forget pre-buildkit module.bot_artifact from state on upgrade
-removed {
-  from = module.bot_artifact
-
-  lifecycle {
-    destroy = false
-  }
-}
-
 data "buildkit_context" "bot" {
   count = local.enabled ? 1 : 0
 
